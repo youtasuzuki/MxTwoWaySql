@@ -24,6 +24,7 @@ public class TwoSqlTestResult implements com.mendix.systemwideinterfaces.core.IE
 		RelativePath("RelativePath"),
 		SqlStatement("SqlStatement"),
 		TestStatus("TestStatus"),
+		ValidationResult("ValidationResult"),
 		StackTrace("StackTrace"),
 		ReturnEntityType("ReturnEntityType"),
 		ElapsedTime("ElapsedTime"),
@@ -221,6 +222,42 @@ public class TwoSqlTestResult implements com.mendix.systemwideinterfaces.core.IE
 	public final void setTestStatus(com.mendix.systemwideinterfaces.core.IContext context, java.lang.String teststatus)
 	{
 		getMendixObject().setValue(context, MemberNames.TestStatus.toString(), teststatus);
+	}
+
+	/**
+	 * @return value of ValidationResult
+	 */
+	public final java.lang.String getValidationResult()
+	{
+		return getValidationResult(getContext());
+	}
+
+	/**
+	 * @param context
+	 * @return value of ValidationResult
+	 */
+	public final java.lang.String getValidationResult(com.mendix.systemwideinterfaces.core.IContext context)
+	{
+		return (java.lang.String) getMendixObject().getValue(context, MemberNames.ValidationResult.toString());
+	}
+
+	/**
+	 * Set value of ValidationResult
+	 * @param validationresult
+	 */
+	public final void setValidationResult(java.lang.String validationresult)
+	{
+		setValidationResult(getContext(), validationresult);
+	}
+
+	/**
+	 * Set value of ValidationResult
+	 * @param context
+	 * @param validationresult
+	 */
+	public final void setValidationResult(com.mendix.systemwideinterfaces.core.IContext context, java.lang.String validationresult)
+	{
+		getMendixObject().setValue(context, MemberNames.ValidationResult.toString(), validationresult);
 	}
 
 	/**
