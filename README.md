@@ -148,7 +148,7 @@ When using this function, Enable `resources/sql/criteria-mocks.json` and define 
 This feature enables searches on a single table (without joins) using only "AND" conditions, all without requiring the manual writing of SQL statements.
 It also incorporates a mechanism designed to verify consistency with the database schema in advance. By registering the combinations of data sources, tables, and entities within the `AfterStartup` phase, you can use the "CriteriaMappingTestResult_Overview" screen to proactively detect any field mismatches. (Currently, this only supports checking for matches in field names.)
 ## TwoWaySqlExtension
-- TwoWaySqlExtension is an add-on module for Mendix Studio Pro (v11.12 or later) designed for development using the TwoWaySQL, SaferOQL and jXLSer modules. It allows you to open SQL/OQL/XLSX files in an external editor directly from the Microflow editor in Studio Pro with a single action (Ctrl+Shift+L).
+- TwoWaySqlExtension is an add-on module for Mendix Studio Pro (v11.12 or later) designed for development using the TwoWaySQL, SaferOQL and jXLSer modules. It allows you to open SQL/OQL/XLSX files in an external editor directly from the Microflow editor in Studio Pro with a single action (Ctrl+Shift+K).
 - You can download it from https://marketplace.mendix.com/link/component/309653.
 
 # Restrictions
