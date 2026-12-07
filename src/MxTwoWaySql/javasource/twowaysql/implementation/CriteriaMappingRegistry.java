@@ -146,48 +146,132 @@ public class CriteriaMappingRegistry {
 	private TableMetadata getOrLoadTableMetadata(IContext context, String dataSourceName, String rawTableName) {
 		String cacheKey = (dataSourceName + "." + rawTableName).trim().toLowerCase();
 
-		return tableCache.computeIfAbsent(cacheKey, key -> {
-			TableMetadata meta = new TableMetadata();
-			try (Connection conn = ExtDataSourceBinder.getExtDataSource(dataSourceName).getConnection(context)) {
-				DatabaseMetaData dbMeta = conn.getMetaData();
+		TableMetadata cached = tableCache.get(cacheKey);
+		if (cached != null) {
+			return cached;
+		}
 
-				try (ResultSet rs = dbMeta.getTables(null, null, rawTableName, new String[] { "TABLE", "VIEW" })) {
-					if (rs.next()) {
-						meta.actualTableName = rs.getString("TABLE_NAME");
-					}
-				}
-				if (meta.actualTableName == null) {
-					try (ResultSet rs = dbMeta.getTables(null, null, rawTableName.toUpperCase(),
-							new String[] { "TABLE", "VIEW" })) {
-						if (rs.next()) {
-							meta.actualTableName = rs.getString("TABLE_NAME");
-						}
-					}
-				}
-				if (meta.actualTableName == null) {
-					try (ResultSet rs = dbMeta.getTables(null, null, rawTableName.toLowerCase(),
-							new String[] { "TABLE", "VIEW" })) {
-						if (rs.next()) {
-							meta.actualTableName = rs.getString("TABLE_NAME");
-						}
-					}
-				}
-				if (meta.actualTableName == null) {
-					meta.actualTableName = rawTableName; // Fall back to the input value if not found.
-				}
+		TableMetadata meta = new TableMetadata();
+		try (Connection conn = ExtDataSourceBinder.getExtDataSource(dataSourceName).getConnection(context)) {
+			DatabaseMetaData dbMeta = conn.getMetaData();
+			String productName = dbMeta.getDatabaseProductName();
 
-				// 2. Retrieving the list of column names
-				try (ResultSet rs = dbMeta.getColumns(null, null, meta.actualTableName, null)) {
-					while (rs.next()) {
-						String colName = rs.getString("COLUMN_NAME");
-						meta.columnMap.put(colName.toLowerCase(), colName);
-					}
-				}
-			} catch (Exception e) {
-				meta.actualTableName = rawTableName;
+			if (productName != null && productName.toLowerCase().contains("oracle")) {
+				loadOracleTableMetadata(conn, rawTableName, meta);
+			} else {
+				loadStandardTableMetadata(conn, dbMeta, rawTableName, meta);
 			}
-			return meta;
-		});
+
+			// カラム情報が取得できた場合のみキャッシュに保存（失敗時のキャッシュ汚染防止）
+			if (!meta.columnMap.isEmpty()) {
+				tableCache.put(cacheKey, meta);
+			}
+		} catch (Exception e) {
+			logger.warn("Failed to load table metadata for " + cacheKey + ": " + e.getMessage());
+			meta.actualTableName = rawTableName;
+		}
+		return meta;
+	}
+
+	/**
+	 * Oracle専用：ダブルクォート付き混在ケース・シノニムを高速に解決する
+	 */
+	private void loadOracleTableMetadata(Connection conn, String rawTableName, TableMetadata meta) throws Exception {
+		String currentSchema = null;
+		try {
+			currentSchema = conn.getSchema();
+		} catch (Throwable ignored) {
+		}
+
+		String owner = currentSchema;
+		String resolvedTable = null;
+
+		// 1. 自スキーマ優先で TABLE / VIEW を大文字小文字無視で検索
+		String tableSql = "SELECT OWNER, OBJECT_NAME FROM ALL_OBJECTS "
+				+ "WHERE OBJECT_TYPE IN ('TABLE', 'VIEW') AND UPPER(OBJECT_NAME) = UPPER(?) "
+				+ "ORDER BY CASE WHEN OWNER = ? THEN 0 ELSE 1 END";
+
+		try (java.sql.PreparedStatement ps = conn.prepareStatement(tableSql)) {
+			ps.setString(1, rawTableName);
+			ps.setString(2, currentSchema != null ? currentSchema : "");
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					owner = rs.getString("OWNER");
+					resolvedTable = rs.getString("OBJECT_NAME");
+				}
+			}
+		}
+
+		// 2. 見つからない場合はシノニム（SYNONYM）を解決して実テーブル名とオーナーを取得
+		if (resolvedTable == null) {
+			String synSql = "SELECT TABLE_OWNER, TABLE_NAME FROM ALL_SYNONYMS "
+					+ "WHERE UPPER(SYNONYM_NAME) = UPPER(?) "
+					+ "ORDER BY CASE WHEN OWNER = ? THEN 0 WHEN OWNER = 'PUBLIC' THEN 1 ELSE 2 END";
+			try (java.sql.PreparedStatement ps = conn.prepareStatement(synSql)) {
+				ps.setString(1, rawTableName);
+				ps.setString(2, currentSchema != null ? currentSchema : "");
+				try (ResultSet rs = ps.executeQuery()) {
+					if (rs.next()) {
+						owner = rs.getString("TABLE_OWNER");
+						resolvedTable = rs.getString("TABLE_NAME");
+					}
+				}
+			}
+		}
+
+		meta.actualTableName = (resolvedTable != null) ? resolvedTable : rawTableName;
+
+		// 3. 特定した OWNER と正確な TABLE_NAME（大文字小文字そのまま）でカラム一覧を取得
+		String colSql = "SELECT COLUMN_NAME FROM ALL_TAB_COLUMNS WHERE OWNER = ? AND TABLE_NAME = ?";
+		try (java.sql.PreparedStatement ps = conn.prepareStatement(colSql)) {
+			ps.setString(1, owner);
+			ps.setString(2, meta.actualTableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					String colName = rs.getString("COLUMN_NAME");
+					meta.columnMap.put(colName.toLowerCase(), colName);
+				}
+			}
+		}
+	}
+
+	/**
+	 * PostgreSQL / H2モック / 標準JDBC用メタデータ取得
+	 */
+	private void loadStandardTableMetadata(Connection conn, DatabaseMetaData dbMeta, String rawTableName,
+			TableMetadata meta) throws Exception {
+		String currentSchema = null;
+		try {
+			currentSchema = conn.getSchema();
+		} catch (Throwable ignored) {
+		}
+
+		String[] schemasToSearch = (currentSchema != null) ? new String[] { currentSchema, null }
+				: new String[] { null };
+		for (String schema : schemasToSearch) {
+			try (ResultSet rs = dbMeta.getTables(null, schema, "%", new String[] { "TABLE", "VIEW" })) {
+				while (rs.next()) {
+					String tbl = rs.getString("TABLE_NAME");
+					if (tbl != null && tbl.equalsIgnoreCase(rawTableName)) {
+						meta.actualTableName = tbl;
+						break;
+					}
+				}
+			}
+			if (meta.actualTableName != null) {
+				break;
+			}
+		}
+
+		if (meta.actualTableName == null) {
+			meta.actualTableName = rawTableName;
+		}
+		try (ResultSet rs = dbMeta.getColumns(null, null, meta.actualTableName, null)) {
+			while (rs.next()) {
+				String colName = rs.getString("COLUMN_NAME");
+				meta.columnMap.put(colName.toLowerCase(), colName);
+			}
+		}
 	}
 
 	// Class for internal cache
@@ -216,15 +300,28 @@ public class CriteriaMappingRegistry {
 			String paramOrDtoType) {
 		CriteriaTestResult result = new CriteriaTestResult(dataSourceName, tableName, paramOrDtoType);
 
+		String targetDs = dataSourceName;
+		String targetTable = tableName;
+
 		try {
+			// モック定義が存在する場合はH2テーブルを準備し、検証対象を差し替える
+			MockMapping mockMapping = getMockMapping(dataSourceName, tableName, paramOrDtoType);
+			if (mockMapping != null) {
+				Class<?> initializerClass = Class.forName("twowaysqlmocker.implementation.H2MockInitializer");
+				java.lang.reflect.Method prepareMethod = initializerClass.getMethod("prepareMockTable",
+						MockMapping.class);
+				targetTable = (String) prepareMethod.invoke(null, mockMapping);
+				targetDs = (String) initializerClass.getField("INTERNAL_MOCK_DS_NAME").get(null);
+			}
+
 			// 1. Verifying the existence of the Mendix MetaObject
 			IMetaObject metaObject = Core.getMetaObject(paramOrDtoType);
 			if (metaObject == null) {
 				throw new MendixRuntimeException("Entity type '" + paramOrDtoType + "' is not found in Mendix model.");
 			}
 
-			// 2. Retrieving DB table metadata (referencing via the reused caching mechanism)
-			TableMetadata tableMeta = getOrLoadTableMetadata(context, dataSourceName, tableName);
+			// 2. Retrieving DB table metadata (差し替え後の targetDs, targetTable を使用)
+			TableMetadata tableMeta = getOrLoadTableMetadata(context, targetDs, targetTable);
 			if (tableMeta == null || tableMeta.actualTableName == null) {
 				throw new MendixRuntimeException(
 						"Table '" + tableName + "' does not exist in DataSource '" + dataSourceName + "'.");
@@ -242,6 +339,9 @@ public class CriteriaMappingRegistry {
 					missingColumns.add(attrName);
 				}
 			}
+			// 接続失敗やテーブル未作成時に空のメタデータがキャッシュされると、
+			// 後続のクエリでテーブル名・カラム名の大文字小文字解決ができなくなるため、
+			// カラム情報が正しく取得できた場合のみキャッシュに保存する。
 			if (!missingColumns.isEmpty()) {
 				throw new MendixRuntimeException(
 						"Attributes not found in DB table: " + String.join(", ", missingColumns));
@@ -397,7 +497,8 @@ public class CriteriaMappingRegistry {
 								String excelPath = mock.getString("excelPath");
 								String sheetName = mock.optString("sheetName", tableName);
 								String key = buildKey(dsName, tableName, dtoType);
-								mockMappingMap.put(key, new MockMapping(dsName, tableName, dtoType, excelPath, sheetName));
+								mockMappingMap.put(key,
+										new MockMapping(dsName, tableName, dtoType, excelPath, sheetName));
 							}
 						}
 					}
@@ -413,13 +514,40 @@ public class CriteriaMappingRegistry {
 		}
 	}
 
+	/**
+	 * モック設定（MockMapping）を取得する。
+	 *
+	 * 【フォールバック検索の背景】
+	 * criteria-mocks.json には通常、テーブルと対になる「結果取得用Entity」のみが定義され、
+	 * 検索条件用DTO（WhereEQ / OrderBy 等）は記載されない運用となる。
+	 * そのため、(DS + Table + DTO) の完全一致のみで検索すると、TestCriteriaMapping 実行時に
+	 * 検索条件用DTOがモック対象外と判定され、未接続の本番データソースへ接続しに行ってエラーとなる。
+	 * これを防ぐため、完全一致で見つからない場合は同一の (DS + Table) に紐づくモック設定を流用する。
+	 */
 	public MockMapping getMockMapping(String dataSourceName, String tableName, String dtoType) {
 		loadMockConfigIfNeeded();
-		if (mockMappingMap.isEmpty())
+		if (mockMappingMap.isEmpty() || dataSourceName == null || tableName == null) {
 			return null;
+		}
 
-		String key = buildKey(dataSourceName, tableName, dtoType);
-		return mockMappingMap.get(key);
+		// 1. (DataSource + Table + DTO) の完全一致で検索
+		if (dtoType != null) {
+			String exactKey = buildKey(dataSourceName, tableName, dtoType);
+			MockMapping exactMatch = mockMappingMap.get(exactKey);
+			if (exactMatch != null) {
+				return exactMatch;
+			}
+		}
+
+		// 2. 検索条件用DTO等、JSONに未記載のDTO向けに (DataSource + Table) 単位でモック設定を流用
+		String tablePrefix = (dataSourceName + "." + tableName + ".").trim().toLowerCase();
+		for (Map.Entry<String, MockMapping> entry : mockMappingMap.entrySet()) {
+			if (entry.getKey().startsWith(tablePrefix)) {
+				return entry.getValue();
+			}
+		}
+
+		return null;
 	}
 
 	private String buildKey(String dataSourceName, String tableName, String dtoType) {
