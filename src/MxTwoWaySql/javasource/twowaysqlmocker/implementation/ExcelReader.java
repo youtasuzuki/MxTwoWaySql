@@ -66,7 +66,10 @@ public class ExcelReader {
 	}
 
 	public static String computeFilePath(String filePath) {
-		String twsMockerEnv = System.getenv("TWSMOCKER") != null ? System.getenv("TWSMOCKER") : "";
+		String twsMockerEnv = System.getProperty("TWSMOCKER") != null ? System.getProperty("TWSMOCKER") : "";
+		if (twsMockerEnv.isEmpty()) {
+			twsMockerEnv = System.getenv("TWSMOCKER") != null ? System.getenv("TWSMOCKER") : "";
+		}
 		String homeDir = System.getProperty("user.home") != null ? System.getProperty("user.home") : "";
 		String resourcesPath = Core.getConfiguration().getResourcesPath() != null
 				? Core.getConfiguration().getResourcesPath().getAbsolutePath()
