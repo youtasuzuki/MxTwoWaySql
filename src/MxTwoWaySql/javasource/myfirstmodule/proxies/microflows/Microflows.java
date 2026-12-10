@@ -282,6 +282,16 @@ public final class Microflows
 	{
 		aCT_ExtDsUpdateTestBuilder().execute(context);
 	}
+	public static com.mendix.core.actionmanagement.MicroflowCallBuilder aCT_GCBuilder()
+	{
+		com.mendix.core.actionmanagement.MicroflowCallBuilder builder = Core.microflowCall("MyFirstModule.ACT_GC");
+		return builder;
+	}
+
+	public static void aCT_GC(IContext context)
+	{
+		aCT_GCBuilder().execute(context);
+	}
 	public static com.mendix.core.actionmanagement.MicroflowCallBuilder aCT_InClauseTestBuilder()
 	{
 		com.mendix.core.actionmanagement.MicroflowCallBuilder builder = Core.microflowCall("MyFirstModule.ACT_InClauseTest");

@@ -101,6 +101,9 @@ public class UserActionsRegistrar
     registrator.registerUserAction(communitycommons.actions.TimeMeasureStart.class);
     registrator.registerUserAction(communitycommons.actions.XSSSanitize.class);
     registrator.registerUserAction(communitycommons.actions.YearsBetween.class);
+    registrator.registerUserAction(memoryusage.actions.ExecuteGC.class);
+    registrator.registerUserAction(memoryusage.actions.GetMemoryUsageString.class);
+    registrator.registerUserAction(memoryusage.actions.StartMemoryUsageLogging.class);
     registrator.registerUserAction(nanoprofiler.actions.LogNanoProfileAsDebug.class);
     registrator.registerUserAction(nanoprofiler.actions.LogNanoProfileAsInfo.class);
     registrator.registerUserAction(nanoprofiler.actions.LogNanoProfileAsTrace.class);
