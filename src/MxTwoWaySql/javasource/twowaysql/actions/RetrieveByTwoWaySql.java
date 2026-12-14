@@ -62,7 +62,7 @@ public class RetrieveByTwoWaySql extends UserAction<java.util.List<IMendixObject
 		List<IMendixObject> resultList = new ArrayList<IMendixObject>();
 		TwoWaySqlExecutor twoWaySqlExecutor = new TwoWaySqlExecutor();
 		twoWaySqlExecutor.selectByTwoWaySql(getContext(), TwoWaySqlFileName, Parameter, ResultEntityType, resultList,
-				null, 0, false);
+				null, 0, false, false);
 		return resultList;
 		// END USER CODE
 	}

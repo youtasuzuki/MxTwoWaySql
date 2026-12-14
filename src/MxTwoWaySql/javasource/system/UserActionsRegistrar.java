@@ -153,6 +153,8 @@ public class UserActionsRegistrar
     registrator.registerUserAction(twowaysql.actions.RetrieveByCriteria.class);
     registrator.registerUserAction(twowaysql.actions.RetrieveById.class);
     registrator.registerUserAction(twowaysql.actions.RetrieveByTwoWaySql.class);
+    registrator.registerUserAction(twowaysql.actions.RetrieveFirstByTwoWaySql.class);
+    registrator.registerUserAction(twowaysql.actions.RetrieveFirstPeByTwoWaySql.class);
     registrator.registerUserAction(twowaysql.actions.RetrievePeByTwoWaySql.class);
     registrator.registerUserAction(twowaysql.actions.RollbackTranOnExternalDataSource.class);
     registrator.registerUserAction(twowaysql.actions.SetDefaultTimeZoneIdForCsv.class);

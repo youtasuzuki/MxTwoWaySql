@@ -93,14 +93,14 @@ public class TwoWaySqlExecutor {
 
 	public int selectByTwoWaySql(IContext context, String twoWaySqlFileName, IMendixObject parameter,
 			String resultEntityType, //
-			java.util.List<IMendixObject> resultList, String callBackMicroflow, int batchCommitSize, boolean countRows)
+			java.util.List<IMendixObject> resultList, String callBackMicroflow, int batchCommitSize, boolean countRows, boolean firstRowOnly)
 			throws Exception {
 		int recordCount;
 		String extDataSourceName = getExtDataSourceNameFromFileName(twoWaySqlFileName);
 		if (extDataSourceName == null) {
 			recordCount = Core.dataStorage().executeWithConnection(context, connection -> {
 				int count = selectByTwoWaySql(connection, context, twoWaySqlFileName, parameter, resultEntityType,
-						resultList, callBackMicroflow, batchCommitSize, countRows);
+						resultList, callBackMicroflow, batchCommitSize, countRows, firstRowOnly);
 				return count;
 			});
 		} else {
@@ -112,7 +112,7 @@ public class TwoWaySqlExecutor {
 			dsZoneId = ExtDataSourceBinder.getExtDataSourceZoneId(extDataSourceName);
 			try (Connection con = ds.getConnection(context)) {
 				recordCount = selectByTwoWaySql(con, context, twoWaySqlFileName, parameter, resultEntityType,
-						resultList, callBackMicroflow, batchCommitSize, countRows);
+						resultList, callBackMicroflow, batchCommitSize, countRows, firstRowOnly);
 			} catch (SQLException e) {
 				throw new MendixRuntimeException(e);
 			}
@@ -122,7 +122,7 @@ public class TwoWaySqlExecutor {
 
 	public int selectByTwoWaySql(Connection connection, IContext context, String twoWaySqlFileName,
 			IMendixObject parameter, String resultEntityType, //
-			java.util.List<IMendixObject> resultList, String callBackMicroflow, int batchCommitSize, boolean countRows)
+			java.util.List<IMendixObject> resultList, String callBackMicroflow, int batchCommitSize, boolean countRows, boolean firstRowOnly)
 			throws RuntimeException {
 		int count = 0;
 		try {
@@ -167,6 +167,9 @@ public class TwoWaySqlExecutor {
 									execute(context);
 						}
 						count += 1;
+						if (firstRowOnly) {
+							break;
+						}
 					}
 					if (resultList != null && batchCommitSize != 0 && resultList.size() > 0) {
 						// InsertSelectPeByTwoWaySqlの場合なので必要ならコールバックしてコミット

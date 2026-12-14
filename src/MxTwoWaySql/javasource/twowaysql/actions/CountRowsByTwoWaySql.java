@@ -58,7 +58,7 @@ public class CountRowsByTwoWaySql extends UserAction<java.lang.Long>
 
         List<IMendixObject> resultList = new ArrayList<IMendixObject>();
 		TwoWaySqlExecutor twoWaySqlExecutor = new TwoWaySqlExecutor();
-		return (long)twoWaySqlExecutor.selectByTwoWaySql(getContext(), TwoWaySqlFileName, Parameter, null, resultList, null, 0, true);
+		return (long)twoWaySqlExecutor.selectByTwoWaySql(getContext(), TwoWaySqlFileName, Parameter, null, resultList, null, 0, true, false);
 		// END USER CODE
 	}
 

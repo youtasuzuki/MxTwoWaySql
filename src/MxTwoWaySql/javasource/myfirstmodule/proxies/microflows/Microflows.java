@@ -400,6 +400,44 @@ public final class Microflows
 			)
 			.execute(context);
 	}
+	public static com.mendix.core.actionmanagement.MicroflowCallBuilder aCT_RetrieveFirstByTwoWaySql_TESTBuilder(
+		myfirstmodule.proxies.EmployeePmb _employeePmb
+	)
+	{
+		com.mendix.core.actionmanagement.MicroflowCallBuilder builder = Core.microflowCall("MyFirstModule.ACT_RetrieveFirstByTwoWaySql_TEST");
+		builder = builder.withParam("EmployeePmb", _employeePmb);
+		return builder;
+	}
+
+	public static void aCT_RetrieveFirstByTwoWaySql_TEST(
+		IContext context,
+		myfirstmodule.proxies.EmployeePmb _employeePmb
+	)
+	{
+		aCT_RetrieveFirstByTwoWaySql_TESTBuilder(
+				_employeePmb
+			)
+			.execute(context);
+	}
+	public static com.mendix.core.actionmanagement.MicroflowCallBuilder aCT_RetrieveFirstPeByTwoWaySql_TESTBuilder(
+		twowaysql.proxies.Sample1 _sample1
+	)
+	{
+		com.mendix.core.actionmanagement.MicroflowCallBuilder builder = Core.microflowCall("MyFirstModule.ACT_RetrieveFirstPeByTwoWaySql_TEST");
+		builder = builder.withParam("Sample1", _sample1);
+		return builder;
+	}
+
+	public static void aCT_RetrieveFirstPeByTwoWaySql_TEST(
+		IContext context,
+		twowaysql.proxies.Sample1 _sample1
+	)
+	{
+		aCT_RetrieveFirstPeByTwoWaySql_TESTBuilder(
+				_sample1
+			)
+			.execute(context);
+	}
 	public static com.mendix.core.actionmanagement.MicroflowCallBuilder aCT_TestRetrievePeByTwoWaySqlBuilder()
 	{
 		com.mendix.core.actionmanagement.MicroflowCallBuilder builder = Core.microflowCall("MyFirstModule.ACT_TestRetrievePeByTwoWaySql");
